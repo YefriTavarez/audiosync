@@ -2457,6 +2457,7 @@ struct SpeakerRow: View {
     @FocusState private var deviceVolumeFixFocused: Bool
     /// The delay value, which takes the focus back when its panel closes.
     @FocusState private var delayFocused: Bool
+    @FocusState private var systemButtonFocused: Bool
     @FocusState private var systemSliderFocused: Bool
     /// The switch, which takes the focus when a neighbouring row is hidden.
     @FocusState private var switchFocused: Bool
@@ -2523,7 +2524,7 @@ struct SpeakerRow: View {
                                 .layarKey(t.autoConnect)
                         }
                         Spacer()
-                        // No delay field on AirPlay rows, nor on the reference's (S181).
+                        // No delay field on AirPlay rows or the fixed timing reference (S181).
                         if speaker.offsetMs != nil {
                             DelayValueButton(model: model, id: speaker.id, draft: model.draft(for: speaker.id),
                                              label: t.delay(of: speaker.name),
@@ -2534,7 +2535,7 @@ struct SpeakerRow: View {
                         }
                         if let level = systemLevel {
                             SystemVolumeButton(model: model, id: speaker.id, name: speaker.name, level: level,
-                                               expanded: systemPanelOpen, focus: $delayFocused)
+                                               expanded: systemPanelOpen, focus: $systemButtonFocused)
                         }
                         optionsMenu(t)
                             .focused($optionsFocused)
@@ -2619,7 +2620,7 @@ struct SpeakerRow: View {
             if open { model.actions.readBuiltInVolume() } else {
                 model.builtInVolumeRefused = false
                 if speaker.offsetMs == nil { model.forgetDelayPanel(speaker.id) }
-                if systemSliderFocused { returnDelayFocus($delayFocused) }
+                if systemSliderFocused { returnDelayFocus($systemButtonFocused) }
             }
         }
         .onChange(of: showSync) { _, open in
@@ -3276,6 +3277,14 @@ private enum GearMenu {
         menu.addItem(.sectionHeader(title: t.menuSpeakers))
         menu.addItem(MenuAction.item(t.newZone) { model.actions.newZone() })
         menu.addItem(MenuAction.item(t.refreshDevices) { model.actions.refreshDevices() })
+        let noReference = MenuAction.item(t.noFixedTimingReference) {
+            model.actions.setNoFixedTimingReference(!model.noFixedTimingReference)
+        }
+        noReference.state = model.noFixedTimingReference ? .on : .off
+        noReference.isEnabled = !model.calibration.isRunning && !model.calibration.holdsOutputs
+            && !model.calibrateAll.shown && !model.calibrateAll.holdsOutputs
+        noReference.toolTip = t.noFixedTimingReferenceHelp
+        menu.addItem(noReference)
         menu.addItem(.sectionHeader(title: t.menuGroupWindows))
         menu.addItem(MenuAction.item(t.webRemoteMenu) { model.actions.openWebRemote() })
         menu.addItem(MenuAction.item(t.settingsMenu) { model.actions.openSettings() })

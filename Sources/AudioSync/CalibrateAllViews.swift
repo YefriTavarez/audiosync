@@ -12,6 +12,8 @@ struct CalibrateAllButton: View {
         let blocker = CalibrateAllFlow.switchBlocker(model.calibrateAll.blocker, pendingPower: model.pendingPower,
                                                      holdsOutputs: model.calibration.holdsOutputs)
         let off = CalibrateAllFlow.rowBlocker(blocker)
+        let hint = model.noFixedTimingReference ? t.manualTimingCalibrationHint
+            : blocker.map(t.calibrateAllUnavailable) ?? t.calibrateAllHint
         VStack(alignment: .leading, spacing: 6) {
             Button { model.actions.calibrateAll() } label: {
                 // Spacing 8 and no spacer: the whole name (about 133 pt) fits the slim left column.
@@ -33,13 +35,13 @@ struct CalibrateAllButton: View {
             .buttonStyle(.plain)
             .disabled(off != nil)
             .modifier(QuickRow())
-            .help(blocker.map(t.calibrateAllUnavailable) ?? t.calibrateAllHint)
+            .help(hint)
             .accessibilityLabel(t.calibrateAll)
             .layarKey(t.calibrateAll)
-            .accessibilityHint(blocker.map(t.calibrateAllUnavailable) ?? t.calibrateAllHint)
+            .accessibilityHint(hint)
             // Outside the button, so a disabled button doesn't dim the reason.
             if let off {
-                Text(t.calibrateAllUnavailable(off))
+                Text(model.noFixedTimingReference ? t.manualTimingCalibrationHint : t.calibrateAllUnavailable(off))
                     .font(.caption)
                     .foregroundStyle(Brand.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)

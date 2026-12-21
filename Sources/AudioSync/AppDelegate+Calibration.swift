@@ -16,7 +16,7 @@ extension AppDelegate {
         guard calibrationRun == nil, calibrateAllRun == nil, !appModel.calibrateAll.holdsOutputs,
               calibrationLeftOut(uid) == nil else { return }
         logCalibrationKinds([localReference, uid].compactMap { $0 })
-        if let blocker = CalibrationFlow.blocker(streaming: engine.isRunning, reference: localReference, chosen: uid,
+        if let blocker = CalibrationFlow.blocker(streaming: engine.isRunning, reference: localTimingReference, chosen: uid,
                                                  playing: engine.activeOutputUIDs,
                                                  referenceLeftOut: localReference.flatMap { calibrationLeftOut($0) }) {
             showCalibration(uid, .failed(blocker))
@@ -47,7 +47,7 @@ extension AppDelegate {
             showCalibration(uid, .failed(refusal))
             return
         }
-        guard let reference = localReference else { return }
+        guard let reference = localTimingReference else { return }
         let run = CalibrationRun(app: self, chosen: uid, reference: reference)
         calibrationRun = run
         run.start()
@@ -71,7 +71,7 @@ extension AppDelegate {
     }
 
     func calibrationContext(_ uid: String) -> CalibrationContext {
-        CalibrationContext(streaming: engine.isRunning, reference: localReference,
+        CalibrationContext(streaming: engine.isRunning, reference: localTimingReference,
                            speakerOn: enabledLocal.contains(uid))
     }
 

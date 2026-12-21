@@ -1749,6 +1749,9 @@ struct UIStrings {
     let launchAtLoginNeedsApproval = "Allow AudioSync in System Settings → General → Login Items & Extensions to finish turning on Launch at Login."
 
     let syncAdjust = "Adjust sync"
+    let noFixedTimingReference = "No Fixed Timing Reference"
+    let noFixedTimingReferenceHelp = "Adjust the delay of every local output, including the Mac's speakers."
+    let manualTimingCalibrationHint = "Turn off No Fixed Timing Reference to use microphone calibration."
     /// The hint under a local speaker's delay field: what the value is
     /// relative to (S181). Without the Mac's built-in speakers listed, the
     /// values only count against each other.

@@ -9946,7 +9946,7 @@ do {
     let fresh = store.load()
     check(fresh == AppSettings() && fresh.source == .system && fresh.master == 100 && fresh.defaultDelayMs == 2000
             && fresh.enabledAirPlay.isEmpty && fresh.enabledLocal.isEmpty && fresh.groups.isEmpty
-            && !fresh.showVirtualDevices && fresh.appearance == .system,
+            && !fresh.showVirtualDevices && !fresh.noFixedTimingReference && fresh.appearance == .system,
           "settings: nothing stored gives the defaults (whole system, master 100, delays 2000 ms)")
 
     var wanted = AppSettings()
@@ -9960,6 +9960,7 @@ do {
     wanted.groups = [SpeakerGroup(id: "g1", name: "Living Room", members: ["ap:airplay-1", "lc:usb:out"])]
     wanted.autoConnect = ["ap:airplay-2"]
     wanted.showVirtualDevices = true
+    wanted.noFixedTimingReference = true
     wanted.appearance = .dark
     store.save(source: wanted.source)
     store.save(ids: wanted.enabledAirPlay, forKey: Keys.enabledAirPlay)
@@ -9971,6 +9972,7 @@ do {
     store.save(groups: wanted.groups)
     store.save(ids: wanted.autoConnect, forKey: Keys.autoConnect)
     store.save(showVirtualDevices: wanted.showVirtualDevices)
+    store.save(noFixedTimingReference: wanted.noFixedTimingReference)
     store.save(appearance: wanted.appearance)
     check(store.load() == wanted, "settings: every saved setting comes back unchanged")
     // covers: P170
@@ -10138,9 +10140,35 @@ do {
           "local delay: the built-in headphone output doesn't take the reference from the built-in speakers")
     let jack = device("AppleHDAEngineOutput:1B,0,1,1:0", builtIn, terminal: headphoneTerminal)
     let unread = device("AppleHDAEngineOutput:1B,0,1,2:0", builtIn)
-    check(LocalDelay.reference(in: [usbDevice, jack]) == jack.uid
-            && LocalDelay.reference(in: [unread, usbDevice]) == unread.uid,
+    check(LocalDelay.reference(in: [unread, usbDevice]) == unread.uid,
           "local delay: a lone built-in output that reports no speaker terminal is the reference")
+    check(LocalDelay.reference(in: [usbDevice, jack]) == nil
+            && LocalDelay.reference(in: [device(headphones.uid, builtIn), btDevice]) == nil,
+          "local delay: a known headphone jack remains editable even without built-in speakers")
+
+    // covers: S173 (Mac Studio reports USB Audio terminal numbers)
+    let studioSpeakers = device(r, builtIn, terminal: 0x0301)
+    let studioHeadphones = device(headphones.uid, builtIn, terminal: 0x0302)
+    let studioReference = LocalDelay.reference(in: [studioHeadphones, studioSpeakers, btDevice])
+    let studioOffsets: [String: Double] = [studioHeadphones.uid: 250]
+    let studioOutputs = [studioHeadphones.uid, bt]
+    let studioHolds = holds(studioOutputs, reference: studioReference, offsets: studioOffsets)
+    check(studioReference == r
+            && LocalDelay.shownOffset(studioHeadphones.uid, reference: studioReference, offsets: studioOffsets) == 250
+            && studioHolds == [studioHeadphones.uid: 250, bt: 0]
+            && LocalDelay.retimes(applied: [studioHeadphones.uid: 0, bt: 0], holdBacks: studioHolds) == studioOffsets,
+          "local delay: a Mac Studio can hold back its headphones while Bluetooth stays at zero")
+    let automatic = LocalDelay.timingReference(studioReference, noFixedReference: false)
+    let manual = LocalDelay.timingReference(studioReference, noFixedReference: true)
+    let manualOffsets: [String: Double] = [r: 310, studioHeadphones.uid: 250]
+    check(automatic == r && manual == nil
+            && LocalDelay.shownOffset(r, reference: automatic, offsets: manualOffsets) == nil
+            && LocalDelay.shownOffset(r, reference: manual, offsets: manualOffsets) == 310
+            && holds([r, studioHeadphones.uid, bt], reference: automatic, offsets: manualOffsets)
+                == [r: 0, studioHeadphones.uid: 250, bt: 0]
+            && holds([r, studioHeadphones.uid, bt], reference: manual, offsets: manualOffsets)
+                == [r: 310, studioHeadphones.uid: 250, bt: 0],
+          "local delay: no fixed reference lets the Mac speakers and headphones each wait independently")
     check(LocalDelay.reference(in: [usbDevice, btDevice]) == nil && LocalDelay.reference(in: []) == nil
             && holds([usb, bt], reference: nil) == [usb: 400, bt: 0],
           "local delay: no built-in output, no reference")
@@ -18497,10 +18525,11 @@ do {
     let ringWindow = (try? String(contentsOfFile: "Sources/AudioSync/MainWindow.swift", encoding: .utf8)) ?? ""
     let ringPanel = (try? String(contentsOfFile: "Sources/AudioSync/PanelZoneHeader.swift", encoding: .utf8)) ?? ""
     func ringCount(_ source: String, _ needle: String) -> Int { source.components(separatedBy: needle).count - 1 }
-    check(ringCount(ringWindow, "returnDelayFocus($delayFocused)") == 3
+    check(ringCount(ringWindow, "returnDelayFocus($delayFocused)") == 2
+            && ringCount(ringWindow, "returnDelayFocus($systemButtonFocused)") == 1
             && ringWindow.contains("if NSApp.isFullKeyboardAccessEnabled { focus.wrappedValue = true }")
             && ringWindow.contains("NSApp.keyWindow?.makeFirstResponder(nil)"),
-          "delay pane focus: a speaker's, the built-in speakers' System and the AirPlay pane closing hand the focus to the delay value only under keyboard navigation, else the window keeps it")
+          "delay pane focus: the delay panes return to their delay button and the System pane to its own button, only under keyboard navigation")
     check(ringCount(ringWindow, ".focusable(!nonePresent)") == 0 && ringCount(ringPanel, ".focusable(!nonePresent)") == 0
             && ringCount(ringWindow, ".modifier(SkipsFocus(skip: nonePresent))") == 1
             && ringCount(ringPanel, ".modifier(SkipsFocus(skip: nonePresent))") == 1,
@@ -19200,9 +19229,14 @@ do {
           "AudioSync menu: 8 items, the choices and Set Up Permissions… now in Settings")
     check(settings.contains("Button(t.menuCheckForUpdates) { AppUpdater.checkForUpdates() }"),
           "Settings: the Updates box's Check for Updates… button checks for updates")
-    check(count("MenuAction.item(", in: gearMenu) == 5
+    check(count("MenuAction.item(", in: gearMenu) == 6
             && count(".sectionHeader(title:", in: gearMenu) == 2 && !gearMenu.contains(".separator()"),
-          "gear menu: 5 items under the Speakers and Windows group titles")
+          "gear menu: 6 items under the Speakers and Windows group titles")
+    check(gearMenu.contains("MenuAction.item(t.noFixedTimingReference)")
+            && gearMenu.contains("model.actions.setNoFixedTimingReference(!model.noFixedTimingReference)")
+            && gearMenu.contains("noReference.state = model.noFixedTimingReference ? .on : .off")
+            && gearMenu.contains("menu.addItem(noReference)"),
+          "gear menu: No Fixed Timing Reference toggles and shows the selected mode")
     check(!mainMenu.contains("menuFile")
             && speakersMenu.contains(".sectionHeader(title: t.menuGroupDelay))\n        speakers.addItem(item(t.menuApplyDelay, #selector(AppDelegate.applyTypedDelay(_:)), \"s\"))")
             && windowMenu.components(separatedBy: "window.addItem(").dropFirst().first?

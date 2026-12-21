@@ -236,6 +236,7 @@ final class AppModel: ObservableObject {
         var unhideSpeaker: (String) -> Void = { _ in }
         var setLaunchAtLogin: (Bool) -> Void = { _ in }
         var setShowVirtualDevices: (Bool) -> Void = { _ in }
+        var setNoFixedTimingReference: (Bool) -> Void = { _ in }
         var setVolumeKeys: (Bool) -> Void = { _ in }
         var setHidesDockIcon: (Bool) -> Void = { _ in }
         var setResumesAfterSleep: (Bool) -> Void = { _ in }
@@ -351,6 +352,7 @@ final class AppModel: ObservableObject {
     /// The Mac's built-in speakers are listed, so local offsets are relative
     /// to them (S173, S181).
     @Published var hasLocalReference = true
+    @Published var noFixedTimingReference = false
     /// L in whole ms, what local speakers wait for the AirPlay speakers (S178).
     @Published var airPlayDelayMs: Double = LocalDelay.senderDefaultLatencyMs
     /// What the AirPlay delay field shows and takes: the user's extra delay A

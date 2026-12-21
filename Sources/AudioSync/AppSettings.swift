@@ -70,6 +70,7 @@ struct AppSettings: Equatable {
         /// an array of key, name and kind.
         static let hiddenSpeakers = "hiddenSpeakers"
         static let showVirtualDevices = "showVirtualOutputDevices"
+        static let noFixedTimingReference = "noFixedTimingReference"
         /// Volume Keys Control AudioSync (S429), on unless turned off.
         static let volumeKeys = "volumeKeysControlAudioSync"
         static let hidesDockIcon = "hideDockIconWhenWindowCloses"
@@ -195,6 +196,7 @@ struct AppSettings: Equatable {
     var speakerNames = SpeakerNames()
     var hiddenSpeakers = HiddenSpeakers()
     var showVirtualDevices = false
+    var noFixedTimingReference = false
     var volumeKeys = true
     var hidesDockIcon = false
     var appearance = AppAppearance.system
@@ -269,6 +271,7 @@ struct AppSettings: Equatable {
         s.presets = decodePresets(read(Keys.presets) as? Data)
         s.presetsListOpen = read(Keys.presetsListOpen) as? Bool ?? false
         s.showVirtualDevices = read(Keys.showVirtualDevices) as? Bool ?? false
+        s.noFixedTimingReference = read(Keys.noFixedTimingReference) as? Bool ?? false
         s.volumeKeys = read(Keys.volumeKeys) as? Bool ?? true
         s.hidesDockIcon = read(Keys.hidesDockIcon) as? Bool ?? false
         s.appearance = AppAppearance(defaultsValue: read(Keys.appearance) as? String)
@@ -582,6 +585,7 @@ struct SettingsStore {
     }
 
     func save(showVirtualDevices: Bool) { write(showVirtualDevices, Keys.showVirtualDevices) }
+    func save(noFixedTimingReference: Bool) { write(noFixedTimingReference, Keys.noFixedTimingReference) }
 
     func save(volumeKeys: Bool) { write(volumeKeys, Keys.volumeKeys) }
 
