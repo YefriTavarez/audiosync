@@ -18525,10 +18525,11 @@ do {
     let ringWindow = (try? String(contentsOfFile: "Sources/AudioSync/MainWindow.swift", encoding: .utf8)) ?? ""
     let ringPanel = (try? String(contentsOfFile: "Sources/AudioSync/PanelZoneHeader.swift", encoding: .utf8)) ?? ""
     func ringCount(_ source: String, _ needle: String) -> Int { source.components(separatedBy: needle).count - 1 }
-    check(ringCount(ringWindow, "returnDelayFocus($delayFocused)") == 3
+    check(ringCount(ringWindow, "returnDelayFocus($delayFocused)") == 2
+            && ringCount(ringWindow, "returnDelayFocus($systemButtonFocused)") == 1
             && ringWindow.contains("if NSApp.isFullKeyboardAccessEnabled { focus.wrappedValue = true }")
             && ringWindow.contains("NSApp.keyWindow?.makeFirstResponder(nil)"),
-          "delay pane focus: a speaker's, the built-in speakers' System and the AirPlay pane closing hand the focus to the delay value only under keyboard navigation, else the window keeps it")
+          "delay pane focus: the delay panes return to their delay button and the System pane to its own button, only under keyboard navigation")
     check(ringCount(ringWindow, ".focusable(!nonePresent)") == 0 && ringCount(ringPanel, ".focusable(!nonePresent)") == 0
             && ringCount(ringWindow, ".modifier(SkipsFocus(skip: nonePresent))") == 1
             && ringCount(ringPanel, ".modifier(SkipsFocus(skip: nonePresent))") == 1,
@@ -19228,9 +19229,14 @@ do {
           "AudioSync menu: 8 items, the choices and Set Up Permissions… now in Settings")
     check(settings.contains("Button(t.menuCheckForUpdates) { AppUpdater.checkForUpdates() }"),
           "Settings: the Updates box's Check for Updates… button checks for updates")
-    check(count("MenuAction.item(", in: gearMenu) == 5
+    check(count("MenuAction.item(", in: gearMenu) == 6
             && count(".sectionHeader(title:", in: gearMenu) == 2 && !gearMenu.contains(".separator()"),
-          "gear menu: 5 items under the Speakers and Windows group titles")
+          "gear menu: 6 items under the Speakers and Windows group titles")
+    check(gearMenu.contains("MenuAction.item(t.noFixedTimingReference)")
+            && gearMenu.contains("model.actions.setNoFixedTimingReference(!model.noFixedTimingReference)")
+            && gearMenu.contains("noReference.state = model.noFixedTimingReference ? .on : .off")
+            && gearMenu.contains("menu.addItem(noReference)"),
+          "gear menu: No Fixed Timing Reference toggles and shows the selected mode")
     check(!mainMenu.contains("menuFile")
             && speakersMenu.contains(".sectionHeader(title: t.menuGroupDelay))\n        speakers.addItem(item(t.menuApplyDelay, #selector(AppDelegate.applyTypedDelay(_:)), \"s\"))")
             && windowMenu.components(separatedBy: "window.addItem(").dropFirst().first?
