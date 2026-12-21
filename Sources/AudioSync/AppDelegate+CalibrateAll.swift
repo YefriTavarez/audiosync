@@ -394,8 +394,8 @@ extension AppDelegate {
             if let reason = calibrationLeftOut(output.id) { leftOut[output.id] = reason }
         }
         return CalibrateAllFlow.Inputs(
-            streaming: engine.isRunning, reference: localReference,
-            referenceOn: localReference.map(enabledLocal.contains) ?? false, localOutputs: localOutputs,
+            streaming: engine.isRunning, reference: localTimingReference,
+            referenceOn: localTimingReference.map(enabledLocal.contains) ?? false, localOutputs: localOutputs,
             localOffsets: localOffsetMs, holdBacks: localHoldBacks, cast: cast,
             airPlay: appModel.airplay.filter { playing.contains($0.id) }.map { (id: $0.id, name: $0.name) },
             airPlayDelayMs: airPlayLatencyMs, airPlayAdjustmentMs: airPlayDelay.adjustmentMs,

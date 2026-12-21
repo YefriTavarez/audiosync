@@ -18,14 +18,29 @@ enum LocalDelay {
 
     // MARK: The reference (S173)
 
-    /// The reference among the listed output devices, in Core Audio's order:
-    /// the first built-in device whose first output stream is a speaker, else
-    /// the first built-in device, else none. Whether a device is switched on
-    /// doesn't matter.
+    /// The reference is the first identified built-in speaker in Core Audio
+    /// order, or a built-in output of unknown kind. Never use the headphone
+    /// jack as the reference: it needs its own adjustable offset. Whether
+    /// an output is switched on doesn't matter.
     static func reference(in devices: [AudioDevices.Device]) -> String? {
-        let candidates = devices.filter { $0.transport == kAudioDeviceTransportTypeBuiltIn && !$0.uid.isEmpty }
-        let speaker = UInt32(kAudioStreamTerminalTypeSpeaker)
-        return (candidates.first { $0.outputTerminal == speaker } ?? candidates.first)?.uid
+        // Some Macs use USB Audio terminal numbers even for built-in audio:
+        // 0x0301 for the speakers and 0x0302 for External Headphones.
+        let speakers: Set<UInt32> = [kAudioStreamTerminalTypeSpeaker, 0x0301]
+        let headphones: Set<UInt32> = [kAudioStreamTerminalTypeHeadphones, 0x0302, 0x0303, 0x0402]
+        let candidates = devices.filter {
+            $0.transport == kAudioDeviceTransportTypeBuiltIn && !$0.uid.isEmpty
+                && $0.uid != "BuiltInHeadphoneOutputDevice"
+                && !($0.outputTerminal.map { headphones.contains($0) } ?? false)
+        }
+        return (candidates.first {
+            $0.uid == "BuiltInSpeakerDevice" || ($0.outputTerminal.map { speakers.contains($0) } ?? false)
+        } ?? candidates.first)?.uid
+    }
+
+    /// Manual timing keeps every local output editable; the physical speaker
+    /// still owns the system-volume controls.
+    static func timingReference(_ automatic: String?, noFixedReference: Bool) -> String? {
+        noFixedReference ? nil : automatic
     }
 
     // MARK: Hold-backs and re-timing (S176, S177)

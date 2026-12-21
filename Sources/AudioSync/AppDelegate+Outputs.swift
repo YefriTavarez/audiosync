@@ -257,7 +257,7 @@ extension AppDelegate {
     /// source (S244).
     func localHoldBackTargets() -> [String: Double] {
         let takingPart = localListed.filter(enabledLocal.contains) + briefLoss.held.filter(enabledLocal.contains).sorted()
-        return networkHoldBacks.localHoldBacks(takingPart: takingPart, reference: localReference, offsets: localOffsetMs)
+        return networkHoldBacks.localHoldBacks(takingPart: takingPart, reference: localTimingReference, offsets: localOffsetMs)
     }
 
     var networkHoldBacks: NetworkHoldBack.Targets {
@@ -327,7 +327,7 @@ extension AppDelegate {
         let now = ProcessInfo.processInfo.systemUptime
         for (uid, since) in engine.heldLeadTimes {
             if briefLoss.keepsLead(of: uid, lostAt: since, now: now, listed: localListed.contains(uid),
-                                   enabled: enabledLocal.contains(uid), isReference: uid == localReference,
+                                   enabled: enabledLocal.contains(uid), isReference: uid == localTimingReference,
                                    publishedAgain: engine.publishedLead(uid: uid)) {
                 if let ms = targets[uid] { engine.setHeldLeadDelay(uid: uid, ms: ms) }
             } else {
@@ -359,12 +359,7 @@ extension AppDelegate {
         freshLinks.noteListing(localListed, now: ProcessInfo.processInfo.systemUptime,
                                session: engine.isRunning ? session : nil)
         localReference = LocalDelay.reference(in: devices)
-        let heldBefore = briefLoss.held
-        briefLoss.noteListing(localListed, enabled: enabledLocal, reference: localReference,
-                              now: ProcessInfo.processInfo.systemUptime)
-        if briefLoss.held != heldBefore {   // a speaker lost, or back and soon playing again
-            DispatchQueue.main.async { [weak self] in self?.checkBriefLosses() }
-        }
+        noteTimingParticipants()
         dataSourceWatch.onChange = { [weak self] in
             self?.defaultOutputChanged()
             self?.pushModel()
@@ -372,6 +367,15 @@ extension AppDelegate {
         dataSourceWatch.follow(devices)
         nameWatch.onChange = { [weak self] in self?.devicesChanged() }
         nameWatch.follow(devices)
+    }
+
+    func noteTimingParticipants() {
+        let heldBefore = briefLoss.held
+        briefLoss.noteListing(localListed, enabled: enabledLocal, reference: localTimingReference,
+                              now: ProcessInfo.processInfo.systemUptime)
+        if briefLoss.held != heldBefore {
+            DispatchQueue.main.async { [weak self] in self?.checkBriefLosses() }
+        }
     }
 
     /// Whole-system source: follow whichever player is playing. App source: that

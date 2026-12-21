@@ -478,6 +478,7 @@ extension AppDelegate {
         a.unhideSpeaker = { [weak self] key in self?.unhideSpeaker(key) }
         a.setLaunchAtLogin = { [weak self] on in self?.setLaunchAtLogin(on) }
         a.setShowVirtualDevices = { [weak self] on in self?.setShowVirtualDevices(on) }
+        a.setNoFixedTimingReference = { [weak self] on in self?.setNoFixedTimingReference(on) }
         a.setVolumeKeys = { [weak self] on in self?.setVolumeKeys(on) }
         a.setHidesDockIcon = { [weak self] on in self?.setHidesDockIcon(on) }
         a.setResumesAfterSleep = { [weak self] on in self?.setResumesAfterSleep(on) }
@@ -619,6 +620,16 @@ extension AppDelegate {
         reconcileLocal(keepListed: false)
     }
 
+    private func setNoFixedTimingReference(_ on: Bool) {
+        guard on != noFixedTimingReference, calibrationRun == nil, !appModel.calibration.holdsOutputs,
+              !appModel.calibrateAll.shown, !appModel.calibrateAll.holdsOutputs else { return }
+        noFixedTimingReference = on
+        store.save(noFixedTimingReference: on)
+        noteTimingParticipants()
+        retimeLocalOutputs()
+        pushModel()
+    }
+
     private func setAppearance(_ choice: AppAppearance) {
         guard choice != appearance else { return }
         appearance = choice   // applied by `appearance`'s didSet
@@ -661,7 +672,8 @@ extension AppDelegate {
         publish(\.castList, castModel.listState(now: Date()))
         publish(\.castCanAdd, castSender != nil && castModel.discovery != .off)
         appModel.speakersListed(Set(appModel.airplay.map(\.id) + appModel.local.map(\.id) + appModel.cast.map(\.id)))
-        publish(\.hasLocalReference, localReference != nil)
+        publish(\.hasLocalReference, localTimingReference != nil)
+        publish(\.noFixedTimingReference, noFixedTimingReference)
         publish(\.airPlayDelayMs, airPlayLatencyMs.rounded())
         publish(\.airPlayExtraMs, airPlayDelay.adjustmentMs.rounded())
         // When the sender stopped after an internal error, the AirPlay
@@ -848,7 +860,7 @@ extension AppDelegate {
                                     tag: SpeakerTag(transport: device.transport),
                                     enabled: enabledLocal.contains(uid),
                                     volume: localVolume[uid] ?? defaultVolume,
-                                    offsetMs: LocalDelay.shownOffset(uid, reference: localReference,
+                                    offsetMs: LocalDelay.shownOffset(uid, reference: localTimingReference,
                                                                      offsets: localOffsetMs),
                                     autoConnect: autoConnect.contains(SpeakerKey.make(id: uid, airplay: false)),
                                     systemName: text.deviceName(device.name),

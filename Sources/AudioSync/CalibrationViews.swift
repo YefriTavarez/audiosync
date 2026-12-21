@@ -32,11 +32,12 @@ struct CalibrationControl: View {
                                                       speakerOn: speakerOn)
         // Another speaker's run, or a cut-off sweep still playing out, holds the outputs.
         let held = model.calibration.heldByAnother(id, calibrateAllHolds: model.calibrateAll.holdsOutputs)
-        let reason = t.calibrationButtonReason(running: running, unavailable: unavailable, held: held)
+        let reason = model.noFixedTimingReference ? t.manualTimingCalibrationHint
+            : t.calibrationButtonReason(running: running, unavailable: unavailable, held: held)
         // Its own cut-off sweep playing out holds the outputs too.
         let settling = model.calibration.holdsOutputs && !running
-        let hint = settling && reason == nil
-            ? "" : t.calibrationButtonHint(running: running, unavailable: unavailable, held: held)
+        let hint = model.noFixedTimingReference ? t.manualTimingCalibrationHint
+            : settling && reason == nil ? "" : t.calibrationButtonHint(running: running, unavailable: unavailable, held: held)
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 if case .running(let step) = phase {

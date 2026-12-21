@@ -300,6 +300,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     var localListed: [String] = []
     /// The reference chosen from the latest device list (S173).
     var localReference: String?
+    var noFixedTimingReference = false
+    var localTimingReference: String? {
+        LocalDelay.timingReference(localReference, noFixedReference: noFixedTimingReference)
+    }
     /// Refreshes the window when the headphone jack changes a built-in
     /// output's data source, which calibration leaves out.
     let dataSourceWatch = DataSourceWatch()
@@ -418,6 +422,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         autoConnect = saved.autoConnect
         speakerNames = saved.speakerNames.castKeysMoved()
         showVirtualDevices = saved.showVirtualDevices
+        noFixedTimingReference = saved.noFixedTimingReference
         volumeKeys = saved.volumeKeys
         hidesDockIcon = saved.hidesDockIcon
         appearance = saved.appearance
